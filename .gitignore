@@ -1,0 +1,57 @@
+# ---- 构建产物 ----
+/node_modules
+/oh_modules
+/local.properties
+**/build
+/dist
+/.hvigor
+**/.test
+/.appanalyzer
+.cxx
+/.clangd
+/.clang-format
+/.clang-tidy
+/hvigorw
+/hvigorw.bat
+/hvigorw.js
+*.hap
+*.app
+*.hsp
+*.har
+
+# ---- IDE / 编辑器 ----
+/.idea
+/.bitfun
+.vscode/
+*.user
+*.suo
+*.swp
+
+# ---- 签名与凭据（绝不入库）----
+*.p12
+*.p7b
+*.cer
+*.pem
+*.key
+*.pfx
+*.jks
+*.keystore
+build-profile.local-signing.json5
+.env
+.env.*
+
+# ---- 日志与系统垃圾 ----
+*.log
+*.tmp
+*.bak
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---- 内部笔记 / 本地调试截图 ----
+# docs/ 是开发验收记录（真机实测细节），不随开源仓库发布
+/docs/
+*-preview.png
+shot-*.png
+shot*.jpeg
+crop-*.png

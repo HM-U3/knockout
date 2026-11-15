@@ -1,0 +1,408 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "抠图助手 · 端侧 AI 智能抠图与矢量导出"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "抠图助手"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "抠图助手"
+    },
+    {
+      "name": "page_main_title",
+      "value": "抠图助手"
+    },
+    {
+      "name": "page_main_subtitle",
+      "value": "AI 一键抠图 · 手动精修 · 导出 PNG / SVG 矢量图"
+    },
+    {
+      "name": "btn_pick_image",
+      "value": "选择图片"
+    },
+    {
+      "name": "btn_pick_again",
+      "value": "换一张"
+    },
+    {
+      "name": "step_ai_title",
+      "value": "AI 自动抠图"
+    },
+    {
+      "name": "step_ai_desc",
+      "value": "端侧识别主体，本地推理"
+    },
+    {
+      "name": "step_edit_title",
+      "value": "手动精修"
+    },
+    {
+      "name": "step_edit_desc",
+      "value": "橡皮擦修毛边，可撤销"
+    },
+    {
+      "name": "step_export_title",
+      "value": "导出成品"
+    },
+    {
+      "name": "step_export_desc",
+      "value": "透明 PNG / SVG 矢量图"
+    },
+    {
+      "name": "privacy_footer",
+      "value": "抠图全程本地完成 · 不收集任何信息"
+    },
+    {
+      "name": "privacy_title",
+      "value": "隐私与数据处理说明"
+    },
+    {
+      "name": "privacy_body",
+      "value": "你选择的照片仅在设备本地处理，不会上传到服务器。应用会记住这次选择；导出时，由你决定文件的保存位置。支持的设备使用系统端侧视觉服务，其他设备仍可手动精修。"
+    },
+    {
+      "name": "btn_agree",
+      "value": "同意并开始"
+    },
+    {
+      "name": "btn_disagree",
+      "value": "不同意"
+    },
+    {
+      "name": "tip_need_agree",
+      "value": "需要同意数据处理说明才能使用 AI 抠图能力"
+    },
+    {
+      "name": "tip_unsupported",
+      "value": "当前设备暂不支持自动抠图，可继续手动精修"
+    },
+    {
+      "name": "page_editor_title",
+      "value": "抠图编辑"
+    },
+    {
+      "name": "btn_back",
+      "value": "返回"
+    },
+    {
+      "name": "btn_ai_again",
+      "value": "重新抠图"
+    },
+    {
+      "name": "btn_erase",
+      "value": "橡皮擦"
+    },
+    {
+      "name": "btn_restore",
+      "value": "恢复笔"
+    },
+    {
+      "name": "btn_undo",
+      "value": "撤销"
+    },
+    {
+      "name": "btn_redo",
+      "value": "重做"
+    },
+    {
+      "name": "btn_export",
+      "value": "导出"
+    },
+    {
+      "name": "btn_save",
+      "value": "保存到文件"
+    },
+    {
+      "name": "btn_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "label_brush_size",
+      "value": "笔刷大小"
+    },
+    {
+      "name": "label_brush_diameter",
+      "value": "笔刷直径"
+    },
+    {
+      "name": "label_tool_group",
+      "value": "工具"
+    },
+    {
+      "name": "label_action_group",
+      "value": "操作"
+    },
+    {
+      "name": "label_brush_shape",
+      "value": "笔刷形状"
+    },
+    {
+      "name": "shape_circle",
+      "value": "圆形"
+    },
+    {
+      "name": "shape_square",
+      "value": "方形"
+    },
+    {
+      "name": "btn_text",
+      "value": "文字"
+    },
+    {
+      "name": "label_text_add",
+      "value": "添加文字"
+    },
+    {
+      "name": "label_text_hint",
+      "value": "输入要添加的文字"
+    },
+    {
+      "name": "label_text_size",
+      "value": "字号"
+    },
+    {
+      "name": "label_text_preview",
+      "value": "预览"
+    },
+    {
+      "name": "label_text_brightness",
+      "value": "明度"
+    },
+    {
+      "name": "label_text_preset",
+      "value": "预设颜色"
+    },
+    {
+      "name": "btn_text_confirm",
+      "value": "添加"
+    },
+    {
+      "name": "tip_text_pick",
+      "value": "点图片上要放文字的位置，再输入内容"
+    },
+    {
+      "name": "label_text_new",
+      "value": "新建文字"
+    },
+    {
+      "name": "label_text_editing",
+      "value": "编辑文字"
+    },
+    {
+      "name": "tip_text_live",
+      "value": "改动实时生效"
+    },
+    {
+      "name": "label_text_color",
+      "value": "字体颜色"
+    },
+    {
+      "name": "label_text_bg",
+      "value": "文字背景"
+    },
+    {
+      "name": "label_bg_custom",
+      "value": "自定义"
+    },
+    {
+      "name": "label_bg_none",
+      "value": "无背景"
+    },
+    {
+      "name": "label_bg_white",
+      "value": "白底"
+    },
+    {
+      "name": "label_bg_black",
+      "value": "黑底"
+    },
+    {
+      "name": "tip_text_auto",
+      "value": "输入即添加，点空白处结束"
+    },
+    {
+      "name": "tip_text_drag",
+      "value": "拖动文字可移动位置"
+    },
+    {
+      "name": "btn_text_done",
+      "value": "完成"
+    },
+    {
+      "name": "btn_text_delete",
+      "value": "删除"
+    },
+    {
+      "name": "tip_text_empty",
+      "value": "先输入文字内容，再点「添加」"
+    },
+    {
+      "name": "label_tool_hint",
+      "value": "单指涂抹擦除 · 双指缩放平移"
+    },
+    {
+      "name": "label_export_title",
+      "value": "导出成品"
+    },
+    {
+      "name": "label_format",
+      "value": "导出格式"
+    },
+    {
+      "name": "label_format_png",
+      "value": "PNG 透明图"
+    },
+    {
+      "name": "label_format_png_desc",
+      "value": "保留原图色彩的透明背景图片"
+    },
+    {
+      "name": "label_format_svg",
+      "value": "SVG 矢量图"
+    },
+    {
+      "name": "label_format_svg_desc",
+      "value": "图片裁剪 / 纯色轮廓"
+    },
+    {
+      "name": "label_svg_mode",
+      "value": "矢量模式"
+    },
+    {
+      "name": "label_svg_mode_clip",
+      "value": "矢量轮廓 + 原图（推荐）"
+    },
+    {
+      "name": "label_svg_mode_clip_desc",
+      "value": "保留照片色彩，以矢量轮廓裁剪；图片本身仍为位图。"
+    },
+    {
+      "name": "label_svg_mode_solid",
+      "value": "纯色剪影"
+    },
+    {
+      "name": "label_svg_mode_solid_desc",
+      "value": "用主体平均色填充的扁平矢量图形，体积最小"
+    },
+    {
+      "name": "label_simplify",
+      "value": "轮廓简化"
+    },
+    {
+      "name": "label_simplify_fine",
+      "value": "精细"
+    },
+    {
+      "name": "label_simplify_simple",
+      "value": "简约"
+    },
+    {
+      "name": "loading_ai",
+      "value": "AI 抠图中…"
+    },
+    {
+      "name": "loading_export",
+      "value": "正在生成…"
+    },
+    {
+      "name": "toast_ai_done",
+      "value": "AI 抠图完成，可继续手动精修"
+    },
+    {
+      "name": "toast_ai_failed",
+      "value": "自动抠图未识别到主体，可继续用橡皮擦和恢复笔精修"
+    },
+    {
+      "name": "toast_ai_empty",
+      "value": "AI 抠图结果为空，请重试或手动擦除背景"
+    },
+    {
+      "name": "toast_ai_manual",
+      "value": "未能自动识别主体，已进入手动模式：用橡皮擦擦掉背景即可"
+    },
+    {
+      "name": "toast_export_done",
+      "value": "已保存"
+    },
+    {
+      "name": "toast_export_failed",
+      "value": "保存失败，请重试"
+    },
+    {
+      "name": "toast_pick_failed",
+      "value": "图片读取失败，请重新选择"
+    },
+    {
+      "name": "toast_need_segment",
+      "value": "请先完成 AI 抠图或选择图片"
+    },
+    {
+      "name": "tip_need_segment",
+      "value": "抠图结果不可用，可以重新抠图，或用橡皮擦手动擦除背景"
+    },
+    {
+      "name": "toast_no_content",
+      "value": "主体已被全部擦除，请先恢复一些内容再导出"
+    },
+    {
+      "name": "toast_reset_done",
+      "value": "已重置为 AI 抠图结果"
+    },
+    {
+      "name": "toast_nothing_to_undo",
+      "value": "没有可撤销的操作"
+    },
+    {
+      "name": "toast_nothing_to_redo",
+      "value": "没有可重做的操作"
+    },
+    {
+      "name": "label_op_count",
+      "value": "已编辑步骤"
+    },
+    {
+      "name": "home_local_badge",
+      "value": "本地处理"
+    },
+    {
+      "name": "home_headline",
+      "value": "留下主角。\n让背景退场。"
+    },
+    {
+      "name": "home_intro",
+      "value": "一键分离主体，再把每一处边缘修得刚刚好。"
+    },
+    {
+      "name": "home_hero_description",
+      "value": "植物从原始背景分离到透明背景的插画示意"
+    },
+    {
+      "name": "home_before",
+      "value": "原始画面"
+    },
+    {
+      "name": "home_after",
+      "value": "独立的主角"
+    },
+    {
+      "name": "home_opening",
+      "value": "正在打开图片"
+    },
+    {
+      "name": "home_privacy_note",
+      "value": "照片留在设备里，创作由你掌控"
+    },
+    {
+      "name": "editor_subtitle",
+      "value": "精修边缘 · 保留细节"
+    },
+    {
+      "name": "editor_export_intro",
+      "value": "保存透明背景的作品，随时用于新的创作。"
+    }
+  ]
+}

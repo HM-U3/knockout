@@ -1,0 +1,68 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#101817"
+    },
+    {
+      "name": "color_bg_page",
+      "value": "#101817"
+    },
+    {
+      "name": "color_bg_card",
+      "value": "#1D2925"
+    },
+    {
+      "name": "color_bg_toolbar",
+      "value": "#15201D"
+    },
+    {
+      "name": "color_accent",
+      "value": "#C9F27B"
+    },
+    {
+      "name": "color_accent_pressed",
+      "value": "#B3DC65"
+    },
+    {
+      "name": "color_accent_soft",
+      "value": "#304328"
+    },
+    {
+      "name": "color_text_primary",
+      "value": "#F4F7F1"
+    },
+    {
+      "name": "color_text_secondary",
+      "value": "#A5B3AC"
+    },
+    {
+      "name": "color_text_disabled",
+      "value": "#62736B"
+    },
+    {
+      "name": "color_divider",
+      "value": "#34443C"
+    },
+    {
+      "name": "color_checker_a",
+      "value": "#2E3B35"
+    },
+    {
+      "name": "color_checker_b",
+      "value": "#25312C"
+    },
+    {
+      "name": "color_danger",
+      "value": "#FF9B95"
+    },
+    {
+      "name": "color_on_accent",
+      "value": "#17200E"
+    },
+    {
+      "name": "color_scrim",
+      "value": "#B3101817"
+    }
+  ]
+}

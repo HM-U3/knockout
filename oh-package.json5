@@ -1,0 +1,6 @@
+{
+  "modelVersion": "6.1.0",
+  "description": "抠图助手 - 基于 HarmonyOS 端侧 AI（Core Vision Kit 主体分割）的智能抠图应用",
+  "dependencies": {},
+  "devDependencies": {}
+}
