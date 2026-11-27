@@ -1,5 +1,6 @@
 import { picker, fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
+import { photoAccessHelper } from '@kit.MediaLibraryKit';
 
 export enum SaveOutcome {
   SAVED,
@@ -8,7 +9,7 @@ export enum SaveOutcome {
 }
 
 /**
- * 文件保存（DocumentViewPicker，无需任何权限）与 Base64 / UTF-8 编码。
+ * 文件保存（DocumentViewPicker / 图库）与 Base64 / UTF-8 编码。
  */
 export class FileUtil {
   /**
@@ -47,6 +48,49 @@ export class FileUtil {
           fileIo.closeSync(file);
         } catch (err) {
           console.error('[FileUtil] close export file failed');
+          outcome = SaveOutcome.FAILED;
+        }
+      }
+    }
+    return outcome;
+  }
+
+  /**
+   * 把图片字节直接写入系统图库（需用户点击 SaveButton 安全部件获得临时授权，
+   * 无需申请任何权限）。图库会自动把应用保存的图片归入以应用名命名的相册。
+   * @param context Ability 上下文
+   * @param title 图片标题（不含扩展名）
+   * @param ext 图片扩展名，如 'png'
+   * @param data 图片字节
+   */
+  static async saveToGallery(context: Context, title: string, ext: string, data: ArrayBuffer): Promise<SaveOutcome> {
+    let file: fileIo.File | undefined = undefined;
+    let outcome: SaveOutcome = SaveOutcome.FAILED;
+    try {
+      const helper = photoAccessHelper.getPhotoAccessHelper(context);
+      const options: photoAccessHelper.CreateOptions = { title: title };
+      const uri = await helper.createAsset(photoAccessHelper.PhotoType.IMAGE, ext, options);
+      file = await fileIo.open(uri,
+        fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+      let written = 0;
+      while (written < data.byteLength) {
+        const remaining = written === 0 ? data : data.slice(written);
+        const count = fileIo.writeSync(file.fd, remaining, { offset: written });
+        if (count <= 0 || count > remaining.byteLength) {
+          throw new Error('Incomplete gallery write');
+        }
+        written += count;
+      }
+      outcome = SaveOutcome.SAVED;
+    } catch (err) {
+      console.error('[FileUtil] saveToGallery failed: ' + JSON.stringify(err));
+      outcome = SaveOutcome.FAILED;
+    } finally {
+      if (file) {
+        try {
+          fileIo.closeSync(file);
+        } catch (err) {
+          console.error('[FileUtil] close gallery file failed');
           outcome = SaveOutcome.FAILED;
         }
       }

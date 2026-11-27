@@ -332,10 +332,29 @@ export class Vectorizer {
       const y2 = p[i2 * 2 + 1];
       const x3 = p[i3 * 2];
       const y3 = p[i3 * 2 + 1];
-      const c1x = x1 + (x2 - x0) / 6;
-      const c1y = y1 + (y2 - y0) / 6;
-      const c2x = x2 - (x3 - x1) / 6;
-      const c2y = y2 - (y3 - y1) / 6;
+      // Catmull-Rom 切线按「第 i1→i2 段长度的 1/3」钳位：简化后的顶点间距很不均匀，
+      // 不钳位会把控制点甩到几百像素外（实测 1440 宽的图出现 -239 的负坐标），
+      // 直边被拱成波浪、甚至自交出细缝，路径体积也跟着虚高。
+      const seg = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+      const lim = seg / 3;
+      let fax = (x2 - x0) / 6;
+      let fay = (y2 - y0) / 6;
+      const la = Math.sqrt(fax * fax + fay * fay);
+      if (la > lim) {
+        fax = fax * lim / la;
+        fay = fay * lim / la;
+      }
+      let fbx = (x3 - x1) / 6;
+      let fby = (y3 - y1) / 6;
+      const lb = Math.sqrt(fbx * fbx + fby * fby);
+      if (lb > lim) {
+        fbx = fbx * lim / lb;
+        fby = fby * lim / lb;
+      }
+      const c1x = x1 + fax;
+      const c1y = y1 + fay;
+      const c2x = x2 - fbx;
+      const c2y = y2 - fby;
       d += 'C' + Vectorizer.fmt(c1x) + ' ' + Vectorizer.fmt(c1y) +
         ' ' + Vectorizer.fmt(c2x) + ' ' + Vectorizer.fmt(c2y) +
         ' ' + Vectorizer.fmt(x2) + ' ' + Vectorizer.fmt(y2);

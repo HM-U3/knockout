@@ -55,3 +55,6 @@ desktop.ini
 shot-*.png
 shot*.jpeg
 crop-*.png
+
+# ArkTS linter / 编译器本地缓存
+.cache/

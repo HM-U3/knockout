@@ -329,6 +329,18 @@
       "value": "已保存"
     },
     {
+      "name": "toast_saved_to_gallery",
+      "value": "已保存到图库相册"
+    },
+    {
+      "name": "toast_export_svg_done",
+      "value": "SVG 已导出，请用浏览器或矢量软件打开"
+    },
+    {
+      "name": "label_save_gallery_hint",
+      "value": "点击后直接保存到图库相册，无需选择位置"
+    },
+    {
       "name": "toast_export_failed",
       "value": "保存失败，请重试"
     },

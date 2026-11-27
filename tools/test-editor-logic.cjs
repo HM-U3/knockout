@@ -36,6 +36,33 @@ class FakePixelMap {
 }
 let source = fs.readFileSync(path.join(root, 'pages/EditorPage.ets'), 'utf8');
 source = source.slice(0, source.indexOf('  build() {')) + '\n}';
+/**
+ * ArkUI 的声明式容器写法（`Column() { ... } .width()`）本来就不是合法 TS，
+ * 以前是靠 `}` 收尾时的错误恢复「碰巧」没报错 —— 多加一个 @Builder 就会失衡。
+ * 这个用例校验的是画布/笔画/文字这些纯逻辑，所以把 @Builder 方法整段剔掉再编译：
+ * 既保留类型检查的意义，又不会因为新增 UI 而假报错。
+ */
+function stripBuilders(src) {
+  const lines = src.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*@Builder\s*$/.test(lines[i])) {
+      let depth = 0, started = false, j = i + 1;
+      for (; j < lines.length; j++) {
+        for (const ch of lines[j]) {
+          if (ch === '{') { depth++; started = true; }
+          else if (ch === '}') { depth--; }
+        }
+        if (started && depth === 0) break;
+      }
+      i = j;
+      continue;
+    }
+    out.push(lines[i]);
+  }
+  return out.join('\n');
+}
+source = stripBuilders(source);
 source = source.replace(/^import .*;\r?\n/gm, '').replace(/^@Entry\r?\n|^@Component\r?\n/gm, '').replace(/@State\s+/g, '').replace(/@StorageLink\('[^']+'\)\s*/g, '').replace('struct EditorPage', 'class EditorPage');
 source += '\n globalThis.EditorForTest = EditorPage;';
 const compiled = ts.transpileModule(source, {compilerOptions: {target: ts.ScriptTarget.ES2020}, reportDiagnostics: true, fileName: 'EditorTest.ts'});

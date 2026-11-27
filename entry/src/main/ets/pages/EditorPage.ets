@@ -19,6 +19,22 @@ const STEP_TEXT: number = 2;
 const TEXT_IDLE: number = 0;
 const TEXT_EDIT: number = 2;
 
+/** SVG 内嵌位图的最大边：base64 把体积放大约 1.33 倍，几 MB 的 SVG 很多看图器会直接放弃 → 空白 */
+const SVG_EMBED_MAX: number = 1200;
+
+/** 一份 RGBA 像素块 + 尺寸（降采样结果用） */
+class RGBAImage {
+  data: Uint8Array;
+  w: number;
+  h: number;
+
+  constructor(data: Uint8Array, w: number, h: number) {
+    this.data = data;
+    this.w = w;
+    this.h = h;
+  }
+}
+
 /** 一段文字光栅化后的像素块（直通 alpha RGBA），用于叠进导出图 */
 class TextPatch {
   x: number;
@@ -1611,14 +1627,17 @@ struct EditorPage {
       // 全不透明等极端情况没有轮廓，退化为整幅矩形路径
       d = 'M0 0H' + this.imgW + 'V' + this.imgH + 'H0Z';
     }
+    const xmlHead = '<?xml version="1.0" encoding="UTF-8"?>\n';
     const svgOpen = '<svg xmlns="http://www.w3.org/2000/svg" ' +
-      'xmlns:xlink="http://www.w3.org/1999/xlink" ';
+      'xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" ';
     if (this.svgMode === SvgMode.SOLID) {
       const fill = Vectorizer.averageColor(srcRGBA, alpha, this.imgW, this.imgH);
-      return svgOpen + 'width="' + this.imgW + '" height="' + this.imgH +
+      const solid = xmlHead + svgOpen + 'width="' + this.imgW + '" height="' + this.imgH +
         '" viewBox="0 0 ' + this.imgW + ' ' + this.imgH + '">' +
         '<path fill="' + fill + '" fill-rule="evenodd" d="' + d + '"/>' +
         this.svgTextElements() + '</svg>';
+      console.info('[svg] solid len=' + solid.length + ' dLen=' + d.length + ' fill=' + fill);
+      return solid;
     }
     // 轮廓 + 嵌入抠好的 PNG（裁到主体外接框，控制体积）
     let minX = this.imgW;
@@ -1644,7 +1663,7 @@ struct EditorPage {
       }
     }
     if (maxX < 0) {
-      return svgOpen + 'width="1" height="1" viewBox="0 0 1 1"></svg>';
+      return xmlHead + svgOpen + 'width="1" height="1" viewBox="0 0 1 1"></svg>';
     }
     const pad = 2;
     minX = Math.max(0, minX - pad);
@@ -1666,7 +1685,10 @@ struct EditorPage {
         cropped[di + 3] = alpha[srcRow + x];
       }
     }
-    const pm = await SegUtil.pixelMapFromRGBA(cropped, bw, bh);
+    // 内嵌位图先降采样：12MP 照片裁出来仍有几 MB，base64 再放大 1.33 倍，
+    // 大体积 SVG 在不少看图器里会被直接放弃（表现就是「空白图片」）
+    const embed = EditorPage.resizeRGBA(cropped, bw, bh, SVG_EMBED_MAX);
+    const pm = await SegUtil.pixelMapFromRGBA(embed.data, embed.w, embed.h);
     let pngBuf: ArrayBuffer;
     try {
       pngBuf = await SegUtil.packPng(pm);
@@ -1674,16 +1696,99 @@ struct EditorPage {
       pm.release();
     }
     const b64 = FileUtil.toBase64(new Uint8Array(pngBuf));
-    return svgOpen + 'width="' + bw + '" height="' + bh + '" viewBox="0 0 ' + bw + ' ' + bh + '">' +
-      '<defs><clipPath id="cut"><path transform="translate(' + (-minX) + ',' + (-minY) + ')" d="' + d + '"/></clipPath></defs>' +
-      '<g clip-path="url(#cut)">' +
-      '<image x="0" y="0" width="' + bw + '" height="' + bh + '" preserveAspectRatio="none" ' +
+    // viewBox 要连文字一起兜住：文字可以拖到主体外接框外面，只按主体裁会把字切掉。
+    // 位图仍按主体外接框摆放，viewBox 用「主体 ∪ 全部文字」的并集。
+    let vMinX = minX;
+    let vMinY = minY;
+    let vMaxX = maxX;
+    let vMaxY = maxY;
+    for (let i = 0; i < this.texts.length; i++) {
+      const it = this.texts[i];
+      if (it.text.length === 0) {
+        continue;
+      }
+      const hw = TextLayout.boxW(it) / 2 + 2;
+      const hh = TextLayout.boxH(it) / 2 + 2;
+      vMinX = Math.min(vMinX, Math.floor(it.x - hw));
+      vMinY = Math.min(vMinY, Math.floor(it.y - hh));
+      vMaxX = Math.max(vMaxX, Math.ceil(it.x + hw));
+      vMaxY = Math.max(vMaxY, Math.ceil(it.y + hh));
+    }
+    const vw = vMaxX - vMinX + 1;
+    const vh = vMaxY - vMinY + 1;
+    // 全图统一用「原图像素坐标系」：viewBox 直接取上面的并集，位图也按原坐标摆放，
+    // 不再需要 transform 嵌套 —— 少一层变换，就对查看器的兼容性更好一层。
+    //
+    // 只用两层：① 纯色剪影路径（矢量轮廓，任何查看器都能画）+ ② 带 alpha 通道的位图盖在上面。
+    // 特意**不用** clipPath 去裁位图：位图自己就有透明通道，裁不裁视觉一致；而 clipPath 一旦被
+    // 某个查看器解析失败，整幅内容会被裁没 —— 那正是「导出 SVG 是空白图片」的成因。
+    // 剪影留作兜底：不认 data URI 内嵌位图的查看器（图库/文件管理预览很常见）至少能看见主体形状。
+    const fallback = Vectorizer.averageColor(srcRGBA, alpha, this.imgW, this.imgH);
+    const svg = xmlHead + svgOpen + 'width="' + vw + '" height="' + vh +
+      '" viewBox="' + vMinX + ' ' + vMinY + ' ' + vw + ' ' + vh + '">' +
+      '<path fill="' + fallback + '" fill-rule="evenodd" d="' + d + '"/>' +
+      '<image x="' + minX + '" y="' + minY + '" width="' + bw + '" height="' + bh +
+      '" preserveAspectRatio="none" ' +
       'xlink:href="data:image/png;base64,' + b64 + '"/>' +
-      '</g>' +
-      (this.texts.length > 0
-        ? '<g transform="translate(' + (-minX) + ',' + (-minY) + ')">' + this.svgTextElements() + '</g>'
-        : '') +
+      this.svgTextElements() +
       '</svg>';
+    console.info('[svg] embed len=' + svg.length + ' b64=' + b64.length +
+      ' box=' + bw + 'x' + bh + ' view=' + vw + 'x' + vh + ' embed=' + embed.w + 'x' + embed.h +
+      ' dLen=' + d.length);
+    return svg;
+  }
+
+  /**
+   * 盒式降采样。RGB 按 alpha 加权平均（否则边缘会把透明像素的黑色混进来，抠图边缘发灰黑）。
+   * 已经足够小的直接原样返回，不做无谓的像素搬运。
+   */
+  private static resizeRGBA(src: Uint8Array, w: number, h: number, maxSide: number): RGBAImage {
+    const longest = Math.max(w, h);
+    if (longest <= maxSide) {
+      return new RGBAImage(src, w, h);
+    }
+    const tw = Math.max(1, Math.round(w * maxSide / longest));
+    const th = Math.max(1, Math.round(h * maxSide / longest));
+    const out = new Uint8Array(tw * th * 4);
+    for (let y = 0; y < th; y++) {
+      const y0 = Math.floor(y * h / th);
+      let y1 = Math.floor((y + 1) * h / th);
+      if (y1 <= y0) {
+        y1 = y0 + 1;
+      }
+      for (let x = 0; x < tw; x++) {
+        const x0 = Math.floor(x * w / tw);
+        let x1 = Math.floor((x + 1) * w / tw);
+        if (x1 <= x0) {
+          x1 = x0 + 1;
+        }
+        let sa = 0;
+        let sr = 0;
+        let sg = 0;
+        let sb = 0;
+        let n = 0;
+        for (let sy = y0; sy < y1 && sy < h; sy++) {
+          const row = sy * w;
+          for (let sx = x0; sx < x1 && sx < w; sx++) {
+            const i = (row + sx) * 4;
+            const a = src[i + 3];
+            sa += a;
+            sr += src[i] * a;
+            sg += src[i + 1] * a;
+            sb += src[i + 2] * a;
+            n++;
+          }
+        }
+        const o = (y * tw + x) * 4;
+        out[o + 3] = n > 0 ? Math.round(sa / n) : 0;
+        if (sa > 0) {
+          out[o] = Math.round(sr / sa);
+          out[o + 1] = Math.round(sg / sa);
+          out[o + 2] = Math.round(sb / sa);
+        }
+      }
+    }
+    return new RGBAImage(out, tw, th);
   }
 
   private static stamp(): string {
@@ -1731,8 +1836,61 @@ struct EditorPage {
       if (!this.disposed) { this.busy = false; }
     }
     if (this.disposed || outcome === SaveOutcome.CANCELLED) { return; }
+    // SVG 的渲染能力取决于查看器（图库/文件管理的预览器常不支持内嵌位图），提示一下省得以为文件坏了
+    const doneTip: Resource = this.exportFormat === ExportFormat.SVG
+      ? $r('app.string.toast_export_svg_done')
+      : $r('app.string.toast_export_done');
     this.getUIContext().getPromptAction().showToast({
-      message: outcome === SaveOutcome.SAVED ? $r('app.string.toast_export_done') : $r('app.string.toast_export_failed'),
+      message: outcome === SaveOutcome.SAVED ? doneTip : $r('app.string.toast_export_failed'),
+      duration: 2500
+    });
+    if (outcome === SaveOutcome.SAVED) {
+      this.showExport = false;
+    }
+  }
+
+  /**
+   * PNG 直存系统图库：由 SaveButton 安全部件授权，无需选择位置，
+   * 图库会自动按应用名归档相册（首次保存时自动创建）。
+   */
+  private async doExportToGallery(): Promise<void> {
+    if (!this.hasImage || this.busy) {
+      return;
+    }
+    this.cancelStroke();
+    const alpha = this.engine.currentAlpha();
+    let opaque = 0;
+    for (let i = 0; i < alpha.length; i++) {
+      if (alpha[i] > 0) {
+        opaque++;
+      }
+    }
+    if (opaque === 0) {
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.toast_no_content'), duration: 2500 });
+      return;
+    }
+    const context = this.getUIContext().getHostContext();
+    if (!context) {
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.toast_export_failed'), duration: 2000 });
+      return;
+    }
+    this.busy = true;
+    this.busyText = $r('app.string.loading_export');
+    let outcome: SaveOutcome = SaveOutcome.FAILED;
+    try {
+      const buf = await this.buildPng(alpha);
+      if (this.disposed) { return; }
+      outcome = await FileUtil.saveToGallery(context,
+        FILE_NAME_PREFIX + EditorPage.stamp(), 'png', buf);
+    } catch (err) {
+      console.error('[Editor] doExportToGallery failed: ' + JSON.stringify(err));
+      outcome = SaveOutcome.FAILED;
+    } finally {
+      if (!this.disposed) { this.busy = false; }
+    }
+    if (this.disposed) { return; }
+    this.getUIContext().getPromptAction().showToast({
+      message: outcome === SaveOutcome.SAVED ? $r('app.string.toast_saved_to_gallery') : $r('app.string.toast_export_failed'),
       duration: 2000
     });
     if (outcome === SaveOutcome.SAVED) {
@@ -2498,14 +2656,38 @@ struct EditorPage {
               .fontSize(12).fontColor($r('app.color.color_text_secondary'))
           }
         }
-        Button(this.busy ? this.busyText : $r('app.string.btn_save'), { type: ButtonType.Capsule })
-          .id('saveExportButton')
-          .width('100%').height(52)
-          .fontSize(16).fontWeight(FontWeight.Medium)
-          .backgroundColor($r('app.color.color_accent'))
-          .fontColor($r('app.color.color_on_accent'))
-          .enabled(!this.busy && this.hasImage)
-          .onClick(() => { this.doExport(); })
+        if (this.exportFormat === ExportFormat.PNG) {
+          // PNG：SaveButton 安全部件授权后直存系统图库，无需选择保存位置
+          Text($r('app.string.label_save_gallery_hint'))
+            .width('100%').fontSize(12).lineHeight(18)
+            .fontColor($r('app.color.color_text_secondary'))
+          SaveButton({ icon: SaveIconStyle.FULL_FILLED, text: SaveDescription.SAVE_TO_GALLERY, buttonType: ButtonType.Capsule })
+            .id('saveToGalleryButton')
+            .width('100%').height(52)
+            .fontSize(16).fontWeight(FontWeight.Medium)
+            .backgroundColor($r('app.color.color_accent'))
+            .fontColor($r('app.color.color_on_accent'))
+            .enabled(!this.busy && this.hasImage)
+            .onClick((_event: ClickEvent, result: SaveButtonOnClickResult) => {
+              if (result === SaveButtonOnClickResult.SUCCESS) {
+                this.doExportToGallery();
+              } else {
+                this.getUIContext().getPromptAction().showToast({
+                  message: $r('app.string.toast_export_failed'),
+                  duration: 2000
+                });
+              }
+            })
+        } else {
+          Button(this.busy ? this.busyText : $r('app.string.btn_save'), { type: ButtonType.Capsule })
+            .id('saveExportButton')
+            .width('100%').height(52)
+            .fontSize(16).fontWeight(FontWeight.Medium)
+            .backgroundColor($r('app.color.color_accent'))
+            .fontColor($r('app.color.color_on_accent'))
+            .enabled(!this.busy && this.hasImage)
+            .onClick(() => { this.doExport(); })
+        }
       }
       .width('100%')
       .padding({ left: 24, right: 24, top: 20, bottom: 28 })
