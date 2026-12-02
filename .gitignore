@@ -58,3 +58,6 @@ crop-*.png
 
 # ArkTS linter / 编译器本地缓存
 .cache/
+
+# DevEco 预览器缓存
+**/.preview/

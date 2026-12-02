@@ -1547,6 +1547,14 @@ struct EditorPage {
     this.drawWheelOn(this.bgColorCtx, this.bgH, this.bgS, this.bgV);
   }
 
+  /** 一段文字所需的光栅画布尺寸（全整数）：每字 1em + 左右各 1em 余量，高 2em */
+  private static textCanvasSize(item: TextItem): number[] {
+    const fontSize = Math.max(1, Math.round(item.size));
+    const cw = Math.max(8, Math.ceil(fontSize * (item.text.length + 2)));
+    const ch = Math.max(8, Math.ceil(fontSize * 2));
+    return [cw, ch];
+  }
+
   /**
    * 把一段文字光栅化成小像素块（图像分辨率，物理像素 1:1）。
    *
@@ -1558,8 +1566,11 @@ struct EditorPage {
    *
    * 尺寸必须全整数：小数尺寸开离屏画布、`getImageData` 会返回另一套尺寸，
    * flattenTexts 的长度校验必然不过，症状是导出图里文字整段消失。
+   *
+   * 内存：ctx 来自 flattenTexts 的**共享画布**（按全部文字的最大需求只开一块），
+   * 每段先整幅清屏再画，不再逐段 new OffscreenCanvas（多画布并存是导出内存峰值的主因）。
    */
-  private renderTextPatch(item: TextItem): TextPatch | undefined {
+  private renderTextPatch(item: TextItem, ctx: OffscreenCanvasRenderingContext2D): TextPatch | undefined {
     const text = item.text;
     if (text.length === 0 || item.size <= 0) {
       return undefined;
@@ -1567,10 +1578,9 @@ struct EditorPage {
     const fontSize = Math.max(1, Math.round(item.size));
     const pad = Math.max(2, Math.round(TextLayout.padOf(fontSize)));
     const fontSpec = fontSize + 'px sans-serif';
-    const cw = Math.max(8, Math.ceil(fontSize * (text.length + 2)));
-    const ch = Math.max(8, Math.ceil(fontSize * 2));
-    const off = new OffscreenCanvas(cw, ch, LengthMetricsUnit.PX);
-    const ctx = off.getContext('2d', new RenderingContextSettings(true));
+    const size = EditorPage.textCanvasSize(item);
+    const cw = size[0];
+    const ch = size[1];
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = fontSpec;
@@ -1614,8 +1624,27 @@ struct EditorPage {
 
   /** 把文字按 source-over 叠进导出用的 RGBA（文字不受抠图掩码裁剪） */
   private flattenTexts(rgba: Uint8Array): void {
+    // 共享画布只开一块，尺寸 = 全部文字里的最大需求；逐段渲染→裁切→合成，上一段的引用随即失效
+    let maxW = 0;
+    let maxH = 0;
     for (let i = 0; i < this.texts.length; i++) {
-      const patch = this.renderTextPatch(this.texts[i]);
+      const item = this.texts[i];
+      if (item.text.length === 0 || item.size <= 0) {
+        continue;
+      }
+      const size = EditorPage.textCanvasSize(item);
+      maxW = Math.max(maxW, size[0]);
+      maxH = Math.max(maxH, size[1]);
+    }
+    if (maxW === 0 || maxH === 0) {
+      return;
+    }
+    const off = new OffscreenCanvas(maxW, maxH, LengthMetricsUnit.PX);
+    const ctx = off.getContext('2d', new RenderingContextSettings(true));
+    for (let i = 0; i < this.texts.length; i++) {
+      // 共享画布可能比本段大、还留着上一段的内容，整幅清掉（PX 画布单位即像素）
+      ctx.clearRect(0, 0, maxW, maxH);
+      const patch = this.renderTextPatch(this.texts[i], ctx);
       if (patch === undefined) {
         continue;
       }
