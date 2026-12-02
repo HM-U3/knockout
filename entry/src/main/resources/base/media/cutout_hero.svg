@@ -1,8 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="410" viewBox="0 0 680 410">
-<defs><pattern id="ch" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="#23312E"/><path d="M0 0h16v16H0zM16 16h16v16H16z" fill="#293933"/></pattern><clipPath id="frame"><rect x="20" y="12" width="640" height="386" rx="36"/></clipPath><linearGradient id="paper" x2="0" y2="1"><stop stop-color="#E0D1B5"/><stop offset="1" stop-color="#C0B08E"/></linearGradient></defs>
-<g clip-path="url(#frame)"><rect x="20" y="12" width="640" height="386" fill="url(#ch)"/><path d="M20 12h305v386H20z" fill="url(#paper)"/><circle cx="173" cy="123" r="105" fill="#EEE5D3" opacity=".55"/><path d="M20 327Q150 279 325 339v59H20z" fill="#AD9C79" opacity=".4"/>
-<g transform="translate(22,16)"><path d="M178 307Q188 222 163 107" stroke="#435B3B" stroke-width="7" fill="none"/><path d="M183 242C99 248 92 169 105 155c60 0 85 37 78 87" fill="#6F8649"/><path d="M181 217c76 2 98-67 88-81-55-6-85 25-88 81" fill="#829954"/><path d="M174 163C126 150 117 89 129 68c47 7 61 49 45 95" fill="#A7BA73"/><path d="M174 172c61-13 70-69 55-88-49 12-64 42-55 88" fill="#4F713D"/><path d="M153 261h80l-12 88h-56z" fill="#B56E4B"/><path d="M150 259h86v17h-86z" fill="#D59670"/><path d="M174 282h8l-1 55h-5z" fill="#E9B493" opacity=".55"/></g>
-<g transform="translate(308,-2) rotate(7 180 225)"><path d="M178 307Q188 222 163 107" stroke="#4B6643" stroke-width="7" fill="none"/><path d="M183 242C99 248 92 169 105 155c60 0 85 37 78 87" fill="#8DAB5D"/><path d="M181 217c76 2 98-67 88-81-55-6-85 25-88 81" fill="#B6D580"/><path d="M174 163C126 150 117 89 129 68c47 7 61 49 45 95" fill="#C9E29B"/><path d="M174 172c61-13 70-69 55-88-49 12-64 42-55 88" fill="#71994F"/><path d="M153 261h80l-12 88h-56z" fill="#C88662"/><path d="M150 259h86v17h-86z" fill="#E8B58E"/><path d="M174 282h8l-1 55h-5z" fill="#F7D7B6" opacity=".75"/></g>
-<path d="M325 12v386" stroke="#E0EBCD" stroke-width="2" opacity=".5"/><circle cx="325" cy="205" r="25" fill="#D2F88A"/><path d="m315 205 7-6v12zM335 205l-7-6v12z" fill="#223629"/>
-<path d="M380 55h20M380 55v20M615 55h-20M615 55v20M380 365h20M380 365v-20M615 365h-20M615 365v-20" fill="none" stroke="#D7F8A1" stroke-width="2" opacity=".85"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">
+  <!-- 单色素描插画：裁剪框 + 破框而出的植物。所有形状用 fill + fill-opacity 分层，
+       由 Image.fillColor 统一染色，随深色/浅色主题自动变色。 -->
+  <g fill="#000000">
+    <ellipse cx="200" cy="208" rx="74" ry="7" fill-opacity="0.12"/>
+    <g transform="rotate(-10 200 120)">
+      <!-- 裁剪框四角 -->
+      <g fill-opacity="0.95">
+        <rect x="110" y="45" width="28" height="6" rx="3"/>
+        <rect x="110" y="45" width="6" height="28" rx="3"/>
+        <rect x="262" y="45" width="28" height="6" rx="3"/>
+        <rect x="284" y="45" width="6" height="28" rx="3"/>
+        <rect x="110" y="189" width="28" height="6" rx="3"/>
+        <rect x="110" y="167" width="6" height="28" rx="3"/>
+        <rect x="262" y="189" width="28" height="6" rx="3"/>
+        <rect x="284" y="167" width="6" height="28" rx="3"/>
+      </g>
+      <!-- 植物：茎 + 五片叶 -->
+      <rect x="197" y="102" width="6" height="68" rx="3" fill-opacity="0.9"/>
+      <ellipse cx="200" cy="88" rx="13" ry="26" fill-opacity="0.95"/>
+      <ellipse cx="172" cy="118" rx="27" ry="12" transform="rotate(-32 172 118)" fill-opacity="0.8"/>
+      <ellipse cx="228" cy="110" rx="27" ry="12" transform="rotate(28 228 110)" fill-opacity="0.8"/>
+      <ellipse cx="178" cy="146" rx="21" ry="10" transform="rotate(-22 178 146)" fill-opacity="0.6"/>
+      <ellipse cx="224" cy="142" rx="21" ry="10" transform="rotate(24 224 142)" fill-opacity="0.6"/>
+    </g>
+    <!-- 破框星芒与漂浮像素块 -->
+    <path d="M316 54 L321 67 L334 72 L321 77 L316 90 L311 77 L298 72 L311 67 Z" fill-opacity="0.85"/>
+    <path d="M84 158 L87 165 L94 168 L87 171 L84 178 L81 171 L74 168 L81 165 Z" fill-opacity="0.5"/>
+    <rect x="322" y="150" width="10" height="10" rx="2" transform="rotate(18 327 155)" fill-opacity="0.3"/>
+    <rect x="64" y="88" width="8" height="8" rx="2" transform="rotate(-14 68 92)" fill-opacity="0.25"/>
+  </g>
+</svg>

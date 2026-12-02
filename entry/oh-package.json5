@@ -1,7 +1,7 @@
 {
   "name": "entry",
   "version": "1.0.0",
-  "description": "抠图助手主模块",
+  "description": "端侧 AI 抠图工具主模块",
   "main": "",
   "author": "",
   "license": "",

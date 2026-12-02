@@ -104,8 +104,25 @@ test('拖动限位：图内不夹、越界夹回、整块文字不出界', () =>
   assert.deepEqual(TextLayout.clampCenter(-300, -300, 100, 50, 1000, 800), [50, 25]);
   // 往右下角拖过界
   assert.deepEqual(TextLayout.clampCenter(2000, 2000, 100, 50, 1000, 800), [950, 775]);
-  // 文字比图还大：退化成居中，不会因为上下界打架跳走
-  assert.deepEqual(TextLayout.clampCenter(999, 999, 3000, 3000, 1000, 800), [500, 400]);
+  // 文字比图还大：中心可在整个图范围内自由移动，不再锁死在正中
+  assert.deepEqual(TextLayout.clampCenter(999, 999, 3000, 3000, 1000, 800), [999, 800]);
+  assert.deepEqual(TextLayout.clampCenter(-50, -50, 3000, 3000, 1000, 800), [0, 0]);
+  // 只有水平方向超宽：X 自由、Y 仍按整块文字不出界
+  assert.deepEqual(TextLayout.clampCenter(300, 300, 2000, 100, 1000, 800), [300, 300]);
+  assert.deepEqual(TextLayout.clampCenter(300, 900, 2000, 100, 1000, 800), [300, 750]);
+});
+
+test('默认字号：大图取上限 300，小图按一行 6 字收敛', () => {
+  // 12MP 大图（4000×3000）保持 300
+  assert.equal(TextLayout.defaultSize(4000, 3000, 300, 12, 6), 300);
+  // 1440×960 截图：1440*0.9/6 = 216，6 个字约 1300px，放得下也拖得动
+  assert.equal(TextLayout.defaultSize(1440, 960, 300, 12, 6), 216);
+  // 竖图（1080×1920）：按宽收
+  assert.equal(TextLayout.defaultSize(1080, 1920, 300, 12, 6), 162);
+  // 极小图不会低于下限
+  assert.equal(TextLayout.defaultSize(40, 40, 300, 12, 6), 12);
+  // 未加载图片时退回上限
+  assert.equal(TextLayout.defaultSize(0, 0, 300, 12, 6), 300);
 });
 
 test('底色 / 字色对比：同色会换成黑或白，够清楚不动', () => {

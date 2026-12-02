@@ -86,15 +86,34 @@ export class TextLayout {
   }
 
   /**
+   * 新建文字的默认字号（图像像素）：cap 封顶，再按「一行排 fitChars 个全角字约占图宽 90%」收一次，
+   * 最后不超过短边一半。小图（1440×960 截图）不会被一个字号顶满画面，大图（宽 >= 2000）仍取 cap。
+   */
+  static defaultSize(imgW: number, imgH: number, cap: number, min: number, fitChars: number): number {
+    const shortSide = Math.min(imgW, imgH);
+    if (shortSide <= 0) {
+      return cap;
+    }
+    const byWidth = Math.round(imgW * 0.9 / Math.max(1, fitChars));
+    const size = Math.min(cap, byWidth, Math.round(shortSide * 0.5));
+    return Math.max(min, Math.min(cap, size));
+  }
+
+  /**
    * 拖动落点限位：整块文字留在图内，返回夹好的中心点 [x, y]。
-   * 文字比图还大时退化为居中（半宽按图宽的一半算），不会因为上下界打架而跳走。
+   * 文字比图还大时**不再退化成居中**（那样无论怎么拖都停在正中，看着像拖不动），
+   * 改为允许中心在整个图范围内移动，超出部分由导出裁掉。
    */
   static clampCenter(x: number, y: number, boxW: number, boxH: number,
     imgW: number, imgH: number): number[] {
-    const halfW = Math.min(boxW / 2, imgW / 2);
-    const halfH = Math.min(boxH / 2, imgH / 2);
-    const cx = Math.min(imgW - halfW, Math.max(halfW, x));
-    const cy = Math.min(imgH - halfH, Math.max(halfH, y));
+    const oversizedX = boxW >= imgW;
+    const oversizedY = boxH >= imgH;
+    const loX = oversizedX ? 0 : boxW / 2;
+    const hiX = oversizedX ? imgW : imgW - boxW / 2;
+    const loY = oversizedY ? 0 : boxH / 2;
+    const hiY = oversizedY ? imgH : imgH - boxH / 2;
+    const cx = Math.min(hiX, Math.max(loX, x));
+    const cy = Math.min(hiY, Math.max(loY, y));
     return [cx, cy];
   }
 

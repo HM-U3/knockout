@@ -2,19 +2,19 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "抠图助手 · 端侧 AI 智能抠图与矢量导出"
+      "value": "端侧 AI 抠图工具 · 智能主体分割与矢量导出"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "抠图助手"
+      "value": "端侧 AI 抠图工具"
     },
     {
       "name": "EntryAbility_label",
-      "value": "抠图助手"
+      "value": "端侧 AI 抠图工具"
     },
     {
       "name": "page_main_title",
-      "value": "抠图助手"
+      "value": "端侧 AI 抠图工具"
     },
     {
       "name": "page_main_subtitle",
@@ -382,7 +382,19 @@
     },
     {
       "name": "home_headline",
-      "value": "留下主角。\n让背景退场。"
+      "value": "让主角\n「破框」而出"
+    },
+    {
+      "name": "home_headline_1",
+      "value": "让主角\n"
+    },
+    {
+      "name": "home_headline_2",
+      "value": "破框"
+    },
+    {
+      "name": "home_headline_3",
+      "value": "而出"
     },
     {
       "name": "home_intro",
@@ -390,7 +402,7 @@
     },
     {
       "name": "home_hero_description",
-      "value": "植物从原始背景分离到透明背景的插画示意"
+      "value": "科技风插画：发光植物从霓虹选框中破框而出"
     },
     {
       "name": "home_before",
@@ -413,8 +425,196 @@
       "value": "精修边缘 · 保留细节"
     },
     {
+      "name": "tab_gallery",
+      "value": "图库"
+    },
+    {
+      "name": "tab_start",
+      "value": "开始"
+    },
+    {
+      "name": "tab_mine",
+      "value": "我的"
+    },
+    {
+      "name": "btn_save_project",
+      "value": "保存"
+    },
+    {
+      "name": "loading_save",
+      "value": "正在保存…"
+    },
+    {
+      "name": "loading_open_project",
+      "value": "正在打开…"
+    },
+    {
+      "name": "toast_project_saved",
+      "value": "已保存至应用图库"
+    },
+    {
+      "name": "toast_project_save_failed",
+      "value": "保存失败，请重试"
+    },
+    {
+      "name": "toast_project_open_failed",
+      "value": "作品打开失败"
+    },
+    {
+      "name": "gallery_empty_title",
+      "value": "还没有保存的作品"
+    },
+    {
+      "name": "gallery_empty_hint",
+      "value": "在编辑界面点右上角「保存」，作品会出现在这里"
+    },
+    {
+      "name": "gallery_open_hint",
+      "value": "点按继续编辑"
+    },
+    {
+      "name": "gallery_batch",
+      "value": "批量管理"
+    },
+    {
+      "name": "gallery_batch_done",
+      "value": "完成"
+    },
+    {
+      "name": "gallery_select_all",
+      "value": "全选"
+    },
+    {
+      "name": "gallery_select_none",
+      "value": "取消全选"
+    },
+    {
+      "name": "gallery_rename",
+      "value": "重命名"
+    },
+    {
+      "name": "gallery_delete",
+      "value": "删除"
+    },
+    {
+      "name": "gallery_rename_title",
+      "value": "重命名作品"
+    },
+    {
+      "name": "gallery_name_placeholder",
+      "value": "输入作品名称"
+    },
+    {
+      "name": "toast_project_rename_failed",
+      "value": "重命名失败"
+    },
+    {
+      "name": "gallery_delete_title",
+      "value": "删除作品"
+    },
+    {
+      "name": "gallery_delete_msg",
+      "value": "删除后无法恢复，确定删除吗？"
+    },
+    {
+      "name": "gallery_delete_selected",
+      "value": "删除已选"
+    },
+    {
+      "name": "gallery_confirm",
+      "value": "确定"
+    },
+    {
       "name": "editor_export_intro",
       "value": "保存透明背景的作品，随时用于新的创作。"
+    },
+    {
+      "name": "mine_gallery_group",
+      "value": "图库"
+    },
+    {
+      "name": "mine_gallery_layout",
+      "value": "显示方式"
+    },
+    {
+      "name": "mine_layout_grid",
+      "value": "大图"
+    },
+    {
+      "name": "mine_layout_list",
+      "value": "列表"
+    },
+    {
+      "name": "mine_theme_group",
+      "value": "外观"
+    },
+    {
+      "name": "mine_theme",
+      "value": "主题"
+    },
+    {
+      "name": "mine_theme_dark",
+      "value": "深色"
+    },
+    {
+      "name": "mine_theme_light",
+      "value": "浅色"
+    },
+    {
+      "name": "mine_about_group",
+      "value": "关于"
+    },
+    {
+      "name": "mine_version",
+      "value": "版本号"
+    },
+    {
+      "name": "mine_check_update",
+      "value": "检查更新"
+    },
+    {
+      "name": "mine_feedback",
+      "value": "反馈"
+    },
+    {
+      "name": "toast_open_market_failed",
+      "value": "无法打开应用市场"
+    },
+    {
+      "name": "toast_open_mail_failed",
+      "value": "无法打开邮箱应用"
+    },
+    {
+      "name": "mine_privacy_group",
+      "value": "隐私与许可"
+    },
+    {
+      "name": "mine_privacy_policy",
+      "value": "隐私政策"
+    },
+    {
+      "name": "mine_license",
+      "value": "开源许可"
+    },
+    {
+      "name": "mine_license_value",
+      "value": "MIT License · © 2026 HM-U3"
+    },
+    {
+      "name": "mine_storage_usage",
+      "value": "作品占用"
+    },
+    {
+      "name": "mine_clear_all",
+      "value": "清空全部作品"
+    },
+    {
+      "name": "mine_clear_all_msg",
+      "value": "将删除图库中的全部作品，且无法恢复。确定清空吗？"
+    },
+    {
+      "name": "toast_cleared",
+      "value": "已清空全部作品"
     }
   ]
 }

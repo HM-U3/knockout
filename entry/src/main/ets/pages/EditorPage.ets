@@ -7,6 +7,8 @@ import { PixelComposer } from '../utils/PixelComposer';
 import { Vectorizer } from '../utils/Vectorizer';
 import { FileUtil, SaveOutcome } from '../utils/FileUtil';
 import { TextLayout } from '../utils/TextLayout';
+import { TextRaster } from '../utils/TextRaster';
+import { ProjectMeta, ProjectStore } from '../utils/ProjectStore';
 
 /** 撤销栈里的一步：1=笔迹（交给 MaskEngine），2=文字（交给 texts 数组） */
 const STEP_STROKE: number = 1;
@@ -82,8 +84,10 @@ struct EditorPage {
   /** 字号上限（图像像素） */
   private static readonly TEXT_SIZE_MAX: number = 320;
   private static readonly TEXT_SIZE_MIN: number = 12;
-  /** 新建文字的默认字号（图像像素）：固定 300，手机上默认就是大字 */
+  /** 新建文字的默认字号（图像像素）：300 封顶，手机上默认就是大字 */
   private static readonly TEXT_SIZE_DEFAULT: number = 300;
+  /** 默认字号按「一行排几个全角字」折算，小图才不会被一个字号顶满画面 */
+  private static readonly TEXT_FIT_CHARS: number = 6;
 
   @State tool: number = CutoutTool.ERASE;
   @State brush: number = 16;
@@ -180,6 +184,8 @@ struct EditorPage {
   /** 松开色轮后延迟解锁列表滚动的定时器 */
   private wheelUnlockTimer: number = -1;
   private disposed: boolean = false;
+  /** 当前作品 id（从图库打开或首次保存后才有），再次保存会覆盖同一个作品 */
+  private projectId: string = '';
   private segmentationRunning: boolean = false;
   private viewS: number = 1;
   private viewOx: number = 0;
@@ -206,6 +212,15 @@ struct EditorPage {
 
   aboutToAppear(): void {
     this.disposed = false;
+    const projectId = AppStorage.get<string>(AppKeys.PENDING_PROJECT);
+    if (projectId) {
+      // 从图库打开已有作品：直接恢复原图 + 掩码 + 文字，不重新跑 AI
+      AppStorage.delete(AppKeys.PENDING_PROJECT);
+      AppStorage.delete(AppKeys.PENDING_IMAGE);
+      this.openProject(projectId);
+      return;
+    }
+    this.projectId = '';
     const pm = AppStorage.get<image.PixelMap>(AppKeys.PENDING_IMAGE);
     if (!pm) {
       this.getUIContext().getPromptAction().showToast({ message: $r('app.string.toast_pick_failed'), duration: 2000 });
@@ -442,7 +457,9 @@ struct EditorPage {
       return;
     }
     const ctx = this.baseCtx;
-    ctx.clearRect(0, 0, ctx.width, ctx.height);
+    // 同 drawTextLayer：clearRect 的尺寸单位不可靠，用超大矩形清干净
+    const d = Math.max(1, this.dens());
+    ctx.clearRect(-8192, -8192, ctx.width * d + 16384, ctx.height * d + 16384);
     const pm = this.compare ? this.origPm : this.previewPm;
     if (this.hasImage && pm) {
       // Five-argument drawImage avoids source-pixel/vp crop ambiguities at non-1 DPR.
@@ -461,7 +478,11 @@ struct EditorPage {
     if (ctx.width <= 0 || ctx.height <= 0) {
       return;
     }
-    ctx.clearRect(0, 0, ctx.width, ctx.height);
+    // clearRect 的矩形尺寸在不同版本上可能按物理像素解释（画布坐标却是 vp），
+    // 于是「按 vp 尺寸清」只清掉左上角 1/dens 的区域，拖动/夹取后的旧文字会留成重影。
+    // 直接用远大于画布的矩形，不依赖单位语义。
+    const d = Math.max(1, this.dens());
+    ctx.clearRect(-8192, -8192, ctx.width * d + 16384, ctx.height * d + 16384);
     if (!this.hasImage || this.compare) {
       return;
     }
@@ -474,12 +495,30 @@ struct EditorPage {
   }
 
   /**
+   * 屏幕密度（1vp = 多少物理像素）。
+   * Canvas 的 `font` 尺寸字符串按**物理像素**解释，而 fillText/measureText 的坐标是 vp，
+   * 所以字号必须先乘密度，才能和「图像像素 × viewS」这套 vp 坐标对上。
+   */
+  private dens(): number {
+    let d = 1;
+    try {
+      d = this.getUIContext().vp2px(1);
+    } catch (err) {
+      d = 1;
+    }
+    return d > 0.1 ? d : 1;
+  }
+
+  /**
    * 画一条文字（底色块 + 文字本体），并把外接框缓存回 item（图像像素）。
    * selected 时加虚线框；内容还是空的时候（新点出来的）只画一个落点准星。
    */
   private paintText(ctx: CanvasRenderingContext2D, item: TextItem, selected: boolean): void {
     const px = Math.max(1, item.size * this.viewS);
-    ctx.font = px.toFixed(1) + 'px sans-serif';
+    // 坑：Canvas 的 font 尺寸按**物理像素**解释，而绘制坐标是 vp —— 直接写 vp 数值，
+    // 屏幕上画的字只有导出的 1/dens（这里约 0.45 倍），于是「屏幕放得下、导出被图边界切掉」，
+    // 外观偏差之外还会让 boxW 偏窄、拖动限位失效。乘上密度后屏幕与导出同口径。
+    ctx.font = (px * this.dens()).toFixed(1) + 'px sans-serif';
     const body = item.text.length > 0 ? item.text : ' ';
     const measured = ctx.measureText(body).width;
     const padX = TextLayout.padOf(item.size) * this.viewS;
@@ -490,6 +529,12 @@ struct EditorPage {
     item.boxH = boxH / this.viewS;
     const cx = item.x * this.viewS + this.viewOx;
     const cy = item.y * this.viewS + this.viewOy;
+    // 只画在图片范围内：导出时超出图外的部分本来就会被裁掉，屏幕上不裁就会
+    // 「屏幕看着放得下、导出却少一个字」。裁掉之后所见即所得。
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(this.viewOx, this.viewOy, this.imgW * this.viewS, this.imgH * this.viewS);
+    ctx.clip();
     if (item.bg.length > 0 && item.text.length > 0) {
       ctx.fillStyle = item.bg;
       ctx.beginPath();
@@ -498,6 +543,7 @@ struct EditorPage {
     }
     ctx.fillStyle = item.color;
     ctx.fillText(item.text.length > 0 ? item.text : '', cx, cy);
+    ctx.restore();
     if (selected) {
       ctx.strokeStyle = 'rgba(201,242,123,0.9)';
       ctx.lineWidth = 1.5;
@@ -1132,6 +1178,8 @@ struct EditorPage {
   private beginNewTextAt(x: number, y: number): void {
     this.dropEmptySelected();
     const item = new TextItem('', this.textSize, this.textColor, x, y, this.textBg);
+    // 点哪儿落哪儿，但不能让整块文字顶出画面
+    this.clampTextItem(item);
     this.texts.push(item);
     this.textCount = this.texts.length;
     this.textRedo = [];
@@ -1211,12 +1259,29 @@ struct EditorPage {
     this.drawTextLayer();
   }
 
+  /**
+   * 把文字中心夹回图内。整块文字放得下时保证四边不出界；只有文字本身就比图宽
+   * （超长文本 / 超大字）时才允许越界、由导出裁掉两侧。
+   *
+   * 新人常踩的坑：新建落点、输入变长、调大字号这三处如果不重新限位，
+   * 屏幕上看着还在画面里（旧版还有字号偏小的干扰），导出就少一截。
+   */
+  private clampTextItem(item: TextItem): void {
+    const c = TextLayout.clampCenter(item.x, item.y,
+      TextLayout.boxW(item), TextLayout.boxH(item), this.imgW, this.imgH);
+    item.x = c[0];
+    item.y = c[1];
+  }
+
   /** 内容变化：直接写回选中的那条（新建的文字已经是列表里的真对象），所以是「输入即添加」 */
   private onTextDraftChange(value: string): void {
     this.textDraft = value;
     if (this.textMode === TEXT_EDIT && this.selTextIndex >= 0 &&
       this.selTextIndex < this.texts.length) {
-      this.texts[this.selTextIndex].text = value;
+      const item = this.texts[this.selTextIndex];
+      item.text = value;
+      // 文字变长了要重新限位，否则末尾会顶出画面右边界
+      this.clampTextItem(item);
     }
     this.drawTextLayer();
   }
@@ -1229,21 +1294,20 @@ struct EditorPage {
       item.size = this.textSize;
       item.color = this.textColor;
       item.bg = this.textBg;
+      // 字号变了盒子就变了，同样要重新限位
+      this.clampTextItem(item);
     }
     this.drawTextLayer();
   }
 
   /**
-   * 新建文字的默认字号（图像像素）：固定 300，不跟着图像尺寸走 —— 手机上默认就该是一眼看清的大字。
-   * 唯一的例外是图片本身比这个字号还小（短边不足 600），此时收敛到短边一半，否则字会撑爆画面。
+   * 新建文字的默认字号（图像像素）：300 封顶，不跟着图像尺寸放大 —— 手机上默认就该是一眼看清的大字。
+   * 但小图（如 1440×960 的截图）用满 300 会让 6 个字比图还宽，既摆不到边上又盖满画面，
+   * 所以再按「一行排 6 个全角字、约占图宽 90%」收一次；大图（宽 >= 2000）仍原样取 300。
    */
   private defaultTextSize(): number {
-    const shortSide = Math.min(this.imgW, this.imgH);
-    if (shortSide <= 0) {
-      return EditorPage.TEXT_SIZE_DEFAULT;
-    }
-    const size = Math.min(EditorPage.TEXT_SIZE_DEFAULT, Math.round(shortSide * 0.5));
-    return Math.max(EditorPage.TEXT_SIZE_MIN, Math.min(EditorPage.TEXT_SIZE_MAX, size));
+    return TextLayout.defaultSize(this.imgW, this.imgH, EditorPage.TEXT_SIZE_DEFAULT,
+      EditorPage.TEXT_SIZE_MIN, EditorPage.TEXT_FIT_CHARS);
   }
 
   /** 切换工具：切到文字时按图像尺寸给一次默认字号，之后不再覆盖用户设置 */
@@ -1485,7 +1549,15 @@ struct EditorPage {
 
   /**
    * 把一段文字光栅化成小像素块（图像分辨率，物理像素 1:1）。
-   * 只光栅化文字外接框，避免为几行字申请整幅图大小的缓冲区。
+   *
+   * 画布尺寸**只按字数给足**：每字 1em（等于最常见的全角字宽，也大于拉丁字母最宽的 W ≈ 0.94em），
+   * 再各留 1em 余量，文字居中画进去；不拿 `measureText` 的前进宽度当画布尺寸的依据 ——
+   * 前进宽度不含字形外延，字体回退后实际墨迹还可能更宽，按它定尺寸就会把字右边切掉（「显示不全」）。
+   * 画完扫 alpha 求真实墨迹外接框，按它裁 patch，裁切偏移算进 patch 左上角，
+   * 所以画布给大了只是留白，最终尺寸完全由墨迹决定。
+   *
+   * 尺寸必须全整数：小数尺寸开离屏画布、`getImageData` 会返回另一套尺寸，
+   * flattenTexts 的长度校验必然不过，症状是导出图里文字整段消失。
    */
   private renderTextPatch(item: TextItem): TextPatch | undefined {
     const text = item.text;
@@ -1493,29 +1565,51 @@ struct EditorPage {
       return undefined;
     }
     const fontSize = Math.max(1, Math.round(item.size));
-    const pad = TextLayout.padOf(fontSize);
-    // 缓冲区按「估算字宽 ×1.25 + 余量」给足，长文本不会被裁掉
-    const estW = Math.ceil(TextLayout.estimateWidth(text, fontSize) * 1.25) + pad * 2 + fontSize;
-    const estH = Math.ceil(fontSize * TextLayout.LINE_HEIGHT) + pad * 2 + fontSize;
-    const off = new OffscreenCanvas(estW, estH, LengthMetricsUnit.PX);
+    const pad = Math.max(2, Math.round(TextLayout.padOf(fontSize)));
+    const fontSpec = fontSize + 'px sans-serif';
+    const cw = Math.max(8, Math.ceil(fontSize * (text.length + 2)));
+    const ch = Math.max(8, Math.ceil(fontSize * 2));
+    const off = new OffscreenCanvas(cw, ch, LengthMetricsUnit.PX);
     const ctx = off.getContext('2d', new RenderingContextSettings(true));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = fontSize + 'px sans-serif';
+    ctx.font = fontSpec;
+    // measureText 只剩一处用途：底色块宽度要和屏幕同口径（屏幕按前进宽度 + 2*pad 画）
     const measured = ctx.measureText(text).width;
-    const w = Math.max(1, Math.min(estW, Math.ceil(measured) + pad * 2));
-    const h = Math.max(1, Math.min(estH, Math.ceil(fontSize * TextLayout.LINE_HEIGHT) + pad * 2));
     if (item.bg.length > 0) {
-      // 底色块与 crop 区域完全重合，导出结果和屏幕上看到的一致
+      // 底色块口径与屏幕一致：宽 = 文本宽 + 2*pad，高 = 行高
+      const bgW = Math.min(cw, Math.max(1, Math.ceil(measured) + pad * 2));
+      const bgH = Math.min(ch, Math.max(1, Math.ceil(fontSize * TextLayout.LINE_HEIGHT)));
       ctx.fillStyle = item.bg;
-      ctx.fillRect((estW - w) / 2, (estH - h) / 2, w, h);
+      ctx.fillRect(Math.round((cw - bgW) / 2), Math.round((ch - bgH) / 2), bgW, bgH);
     }
     ctx.fillStyle = item.color;
-    ctx.fillText(text, estW / 2, estH / 2);
-    const img = ctx.getImageData(Math.floor((estW - w) / 2), Math.floor((estH - h) / 2), w, h);
-    const data = new Uint8Array(w * h * 4);
-    data.set(img.data);
-    return new TextPatch(Math.round(item.x - w / 2), Math.round(item.y - h / 2), w, h, data);
+    ctx.fillText(text, cw / 2, ch / 2);
+    const img = ctx.getImageData(0, 0, cw, ch);
+    const data = TextRaster.align(img.data, img.width, img.height, cw, ch);
+    if (data === undefined) {
+      console.error('[Editor] text patch unusable len=' + img.data.length +
+        ' reported=' + img.width + 'x' + img.height + ' want=' + cw + 'x' + ch);
+      return undefined;
+    }
+    // 按真实墨迹裁（底色块也算内容），四周外扩 1px 收抗锯齿
+    const box = TextRaster.contentBox(data, cw, ch, 8);
+    if (box === undefined) {
+      console.error('[Editor] text patch empty text=' + text + ' size=' + fontSize);
+      return undefined;
+    }
+    const x0 = Math.max(0, box[0] - 1);
+    const y0 = Math.max(0, box[1] - 1);
+    const x1 = Math.min(cw - 1, box[2] + 1);
+    const y1 = Math.min(ch - 1, box[3] + 1);
+    const w = x1 - x0 + 1;
+    const h = y1 - y0 + 1;
+    const out = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const from = ((y + y0) * cw + x0) * 4;
+      out.set(data.subarray(from, from + w * 4), y * w * 4);
+    }
+    return new TextPatch(Math.round(item.x - cw / 2 + x0), Math.round(item.y - ch / 2 + y0), w, h, out);
   }
 
   /** 把文字按 source-over 叠进导出用的 RGBA（文字不受抠图掩码裁剪） */
@@ -1523,6 +1617,11 @@ struct EditorPage {
     for (let i = 0; i < this.texts.length; i++) {
       const patch = this.renderTextPatch(this.texts[i]);
       if (patch === undefined) {
+        continue;
+      }
+      // 数据与声明尺寸必须严格对齐，否则每行跨度错位会把文字画成横条纹
+      if (patch.data.length !== patch.w * patch.h * 4 || patch.w <= 0 || patch.h <= 0) {
+        console.error('[Editor] bad text patch ' + patch.w + 'x' + patch.h + ' len=' + patch.data.length);
         continue;
       }
       for (let y = 0; y < patch.h; y++) {
@@ -1899,6 +1998,173 @@ struct EditorPage {
   }
 
   // ================================================================
+  // 作品保存 / 继续编辑
+  // ================================================================
+  /**
+   * 保存到应用内「图库」：原图 + 当前掩码 + 文字 + 缩略图写进应用沙箱，
+   * 之后可从首页图库重新打开继续编辑。已保存过的作品会覆盖同一个 id。
+   */
+  private async saveToLibrary(): Promise<void> {
+    if (!this.hasImage || this.busy) {
+      return;
+    }
+    const context = this.getUIContext().getHostContext();
+    if (!context) {
+      this.getUIContext().getPromptAction().showToast({
+        message: $r('app.string.toast_project_save_failed'), duration: 2000
+      });
+      return;
+    }
+    this.cancelStroke();
+    this.busy = true;
+    this.busyText = $r('app.string.loading_save');
+    let ok = false;
+    try {
+      const alpha = this.engine.currentAlpha();
+      const original = this.origPm;
+      if (!original) {
+        throw new Error('no source image');
+      }
+      const now = Date.now();
+      const id = this.projectId.length > 0 ? this.projectId : 'p' + now;
+      const sourcePng = await SegUtil.packPng(original);
+      if (this.disposed) {
+        return;
+      }
+      // 掩码只占 alpha 通道，RGB 留 0；解码后取每像素第 4 字节即可还原
+      const maskRGBA = new Uint8Array(this.imgW * this.imgH * 4);
+      for (let i = 0; i < alpha.length; i++) {
+        maskRGBA[i * 4 + 3] = alpha[i];
+      }
+      const maskPm = await SegUtil.pixelMapFromRGBA(maskRGBA, this.imgW, this.imgH);
+      let maskPng: ArrayBuffer;
+      try {
+        maskPng = await SegUtil.packPng(maskPm);
+      } finally {
+        maskPm.release();
+      }
+      if (this.disposed) {
+        return;
+      }
+      const composed = this.compositeRGBA(alpha);
+      try {
+        this.flattenTexts(composed);
+      } catch (err) {
+        console.error('[Editor] thumb text flatten failed: ' + JSON.stringify(err));
+      }
+      const thumb = EditorPage.resizeRGBA(composed, this.imgW, this.imgH, 512);
+      const thumbPm = await SegUtil.pixelMapFromRGBA(thumb.data, thumb.w, thumb.h);
+      let thumbPng: ArrayBuffer;
+      try {
+        thumbPng = await SegUtil.packPng(thumbPm);
+      } finally {
+        thumbPm.release();
+      }
+      if (this.disposed) {
+        return;
+      }
+      const meta = new ProjectMeta();
+      meta.id = id;
+      meta.name = ProjectStore.formatName(now);
+      meta.savedAt = now;
+      meta.width = this.imgW;
+      meta.height = this.imgH;
+      meta.texts = [];
+      for (let i = 0; i < this.texts.length; i++) {
+        if (this.texts[i].text.length > 0) {
+          meta.texts.push(ProjectStore.fromTextItem(this.texts[i]));
+        }
+      }
+      ok = ProjectStore.saveProject(context.filesDir, meta, sourcePng, maskPng, thumbPng);
+      if (ok) {
+        this.projectId = id;
+      }
+    } catch (err) {
+      console.error('[Editor] save project failed: ' + JSON.stringify(err));
+      ok = false;
+    } finally {
+      if (!this.disposed) {
+        this.busy = false;
+      }
+    }
+    if (this.disposed) {
+      return;
+    }
+    this.getUIContext().getPromptAction().showToast({
+      message: ok ? $r('app.string.toast_project_saved') : $r('app.string.toast_project_save_failed'),
+      duration: 2000
+    });
+  }
+
+  /** 从图库打开作品：读 meta + 原图 + 掩码，恢复成可继续编辑的文档 */
+  private async openProject(id: string): Promise<void> {
+    const context = this.getUIContext().getHostContext();
+    if (!context) {
+      this.getUIContext().getPromptAction().showToast({
+        message: $r('app.string.toast_project_open_failed'), duration: 2000
+      });
+      this.getUIContext().getRouter().back();
+      return;
+    }
+    const meta = ProjectStore.readMeta(context.filesDir, id);
+    if (!meta || meta.width <= 0 || meta.height <= 0) {
+      this.getUIContext().getPromptAction().showToast({
+        message: $r('app.string.toast_project_open_failed'), duration: 2000
+      });
+      this.getUIContext().getRouter().back();
+      return;
+    }
+    this.busy = true;
+    this.busyText = $r('app.string.loading_open_project');
+    let sourcePm: image.PixelMap | undefined = undefined;
+    let maskPm: image.PixelMap | undefined = undefined;
+    let ok = false;
+    try {
+      sourcePm = await ProjectStore.decodeImage(ProjectStore.sourcePath(context.filesDir, id));
+      maskPm = await ProjectStore.decodeImage(ProjectStore.maskPath(context.filesDir, id));
+      if (!sourcePm || !maskPm || this.disposed) {
+        throw new Error('project image missing');
+      }
+      const alpha = SegUtil.extractAlpha(SegUtil.readRGBA(maskPm), meta.width, meta.height);
+      this.origPm = sourcePm;
+      sourcePm = undefined;
+      this.projectId = id;
+      this.prepareDocument(alpha);
+      const restored: TextItem[] = [];
+      for (let i = 0; i < meta.texts.length; i++) {
+        restored.push(ProjectStore.toTextItem(meta.texts[i]));
+      }
+      this.texts = restored;
+      this.textCount = restored.length;
+      this.syncOpState();
+      this.fitView();
+      this.replayAll();
+      ok = true;
+    } catch (err) {
+      console.error('[Editor] open project failed: ' + JSON.stringify(err));
+    } finally {
+      if (sourcePm) {
+        this.releasePixelMap(sourcePm);
+      }
+      if (maskPm) {
+        this.releasePixelMap(maskPm);
+      }
+      if (!this.disposed) {
+        this.busy = false;
+      }
+    }
+    if (this.disposed) {
+      return;
+    }
+    if (!ok) {
+      this.getUIContext().getPromptAction().showToast({
+        message: $r('app.string.toast_project_open_failed'), duration: 2000
+      });
+      this.getUIContext().getRouter().back();
+    }
+  }
+
+  // ================================================================
   // UI
   // ================================================================
   build() {
@@ -2073,17 +2339,17 @@ struct EditorPage {
       .accessibilityText($r('app.string.btn_back'))
       .enabled(!this.busy)
       .onClick(() => { this.getUIContext().getRouter().back(); })
-      Column({ space: 3 }) {
-        Text($r('app.string.page_editor_title'))
-          .fontSize(18).fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.color_text_primary'))
-        Text($r('app.string.editor_subtitle'))
-          .fontSize(10)
-          .fontColor($r('app.color.color_text_secondary'))
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
+      Blank()
       this.undoRedoButtons()
+      Button($r('app.string.btn_save_project'), { type: ButtonType.Capsule })
+        .id('saveProjectButton')
+        .height(this.wide ? 40 : 38)
+        .padding(this.wide ? { left: 18, right: 18 } : { left: 13, right: 13 })
+        .fontSize(14).fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.color_text_primary'))
+        .backgroundColor($r('app.color.color_bg_card'))
+        .enabled(this.hasImage && !this.busy)
+        .onClick(() => { this.saveToLibrary(); })
       Button($r('app.string.btn_export'), { type: ButtonType.Capsule })
         .id('exportButton')
         .height(this.wide ? 40 : 38)

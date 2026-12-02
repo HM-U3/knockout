@@ -4,6 +4,8 @@
 export class AppKeys {
   /** IndexPage -> EditorPage 传递的待编辑原图 PixelMap */
   static readonly PENDING_IMAGE: string = 'pendingCutoutImage';
+  /** IndexPage -> EditorPage 传递的待继续编辑作品 id */
+  static readonly PENDING_PROJECT: string = 'pendingCutoutProject';
   /** 隐私同意标记 */
   static readonly PRIVACY_ACCEPTED: string = 'privacyAccepted';
 }

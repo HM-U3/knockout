@@ -1,4 +1,4 @@
-# 抠图助手 · Knockout
+# 端侧 AI 抠图工具 · Knockout
 
 HarmonyOS 原生抠图应用：端侧 AI 自动分割主体，再用笔刷手动精修，最后导出透明背景的 PNG 或 SVG。
 
